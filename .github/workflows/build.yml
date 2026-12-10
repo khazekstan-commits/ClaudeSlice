@@ -1,0 +1,116 @@
+name: Build APK
+
+# Works from a phone: upload the project .zip to the repo and this workflow unpacks it,
+# builds the APK and puts it on the "Latest build" release page.
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.done.outputs.sha }}
+      ready: ${{ steps.done.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack an uploaded project zip (if there is one)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "No zip to unpack."; exit 0; fi
+          z="${zips[0]}"
+          rm -rf /tmp/unz && mkdir /tmp/unz && unzip -q "$z" -d /tmp/unz
+          src=/tmp/unz
+          if [ ! -f /tmp/unz/gradlew ]; then src=$(dirname "$(find /tmp/unz -name gradlew -print -quit)"); fi
+          # .github is skipped: workflows can't rewrite their own files.
+          if [ ! -f "$src/gradlew" ]; then echo "That zip doesn't contain the PocketSlicer project."; exit 1; fi
+          (cd "$src" && tar --exclude='./.github' -cf - .) | tar -xf -
+          git rm -q --cached -- "$z" 2>/dev/null || true
+          rm -f -- "$z"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898182+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit."; else git commit -q -m "Unpack $z"; git push; fi
+
+      - name: Create a signing key on first run (only if SIGNING_PASSWORD secret is set)
+        env:
+          PW: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$PW" ] || [ -f signing/pocketslicer.jks ] || [ ! -f gradlew ]; then exit 0; fi
+          mkdir -p signing
+          keytool -genkeypair -keystore signing/pocketslicer.jks -storetype PKCS12 -alias pocketslicer \
+            -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=PocketSlicer"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898182+github-actions[bot]@users.noreply.github.com"
+          git add -f signing/pocketslicer.jks
+          git commit -q -m "Add password-protected signing key" && git push
+
+      - id: done
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -f gradlew ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "No project yet - upload the PocketSlicer zip."; fi
+
+  build:
+    needs: unpack
+    if: needs.unpack.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        env:
+          PW: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          if [ -n "$PW" ] && [ -f signing/pocketslicer.jks ]; then
+            export SIGNING_KEYSTORE_PATH="$PWD/signing/pocketslicer.jks"
+            export SIGNING_STORE_PASSWORD="$PW" SIGNING_KEY_PASSWORD="$PW" SIGNING_KEY_ALIAS=pocketslicer
+            echo "Signing with your key."
+          else
+            echo "No SIGNING_PASSWORD secret: using a throwaway key (updates will need an uninstall)."
+          fi
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/PocketSlicer.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketSlicer-apk
+          path: out/PocketSlicer.apk
+
+      - name: Publish to "Latest build" release
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          prerelease: true
+          target_commitish: ${{ needs.unpack.outputs.sha }}
+          body: Built automatically from the newest upload. Download PocketSlicer.apk below.
+          files: out/PocketSlicer.apk
+
+      - name: Publish versioned release (tags like v1.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/PocketSlicer.apk
+          generate_release_notes: true
