@@ -1,76 +1,58 @@
-# Building PocketSlicer on GitHub (no Android Studio needed)
+# Building PocketSlicer on GitHub
 
-The project includes a GitHub Actions workflow at `.github/workflows/build.yml`. Each time you upload changes, GitHub builds the APK for you, for free.
+GitHub builds the APK for you for free, using the workflow in `.github/workflows/build.yml`. You can set everything up from your phone. Use Chrome or another browser, not the GitHub app, because the app can't create or upload files.
 
-## 1. Put the project on GitHub (in a web browser on your PC)
+> If a button mentioned below isn't showing on your phone, open the browser menu and turn on **Desktop site**.
 
-1. Sign in at github.com and click **New** (repository). Name it `PocketSlicer`. **Private** is fine. Leave "Add a README" **unchecked**, then click **Create repository**.
-2. On the new, empty repository page, click the link **"uploading an existing file"**.
-3. Unzip `PocketSlicer-Android.zip` on your PC and open the `PocketSlicer` folder. Select **everything inside it** and drag it onto the GitHub page.
-   - The `.github` folder must be included, because it holds the build instructions. On a Mac, folders starting with a dot are hidden; press **Cmd + Shift + .** in Finder to show them.
-4. Click **Commit changes**.
-5. Check that the repository now lists `.github/workflows/build.yml`. If it's missing, click **Add file → Create new file**, type `.github/workflows/build.yml` as the name, paste in the contents of that file from the zip, and commit.
+## From your phone
 
-## 2. Let it build
+**1. Create the repository**
+- Go to github.com and sign in, or create a free account.
+- Tap **+** (or your profile picture) → **New repository**.
+- Name: `PocketSlicer`. Choose **Private**. **Check "Add a README file"**, then tap **Create repository**.
 
-1. Open the **Actions** tab. If GitHub asks, click **I understand my workflows, go ahead and enable them**.
-2. A **Build APK** run starts automatically after each upload. It takes about 4–8 minutes. You can also start one by hand: **Actions → Build APK → Run workflow**.
-3. A green check means the build worked. A red X means it failed: click the run, then the failed step, to see the error.
+**2. Add the build workflow (one paste)**
+- In the new repository, tap **Add file → Create new file**.
+- In the name box type exactly `.github/workflows/build.yml`. Each `/` creates a folder.
+- Paste the whole contents of `build.yml` (Claude gave it to you in chat; it's also in the zip at `.github/workflows/build.yml`).
+- Tap **Commit changes…** → **Commit changes**.
+- A first run starts in the Actions tab and stops early with "No project yet". That's expected.
 
-## 3. Get the APK
+**3. (Recommended) Add a signing password**
+- Tap **Settings** (in the ⋯ menu on a narrow screen) → **Secrets and variables → Actions → New repository secret**.
+- Name: `SIGNING_PASSWORD`. Value: any password of at least 6 characters. Tap **Add secret**.
+- On the first build, GitHub creates a signing key locked with this password and saves it in your repository. Every later build is signed with the same key, so updates install over the old app without erasing your profiles.
+- Keep the repository private. If you ever delete the secret or the `signing` folder, the next build gets a new key, and you'd have to uninstall once (export your profiles first).
 
-**Quick way:** click the finished run and scroll to **Artifacts**. Download **PocketSlicer-apk**, which is a zip containing the `.apk` file. You must be signed in to GitHub to download it.
+**4. Upload the project zip**
+- Keep `PocketSlicer-Android.zip` zipped, as it downloaded.
+- On the repository's main page, tap **Add file → Upload files → choose your files**, pick the zip from Downloads, then tap **Commit changes**.
 
-**Phone-friendly way (a release):**
-1. On the repository's main page, click **Releases → Create a new release**.
-2. Under **Choose a tag**, type `v1.0` and click **Create new tag**. Then click **Publish release**.
-3. That triggers a build. When it finishes (a few minutes), the APK appears under that release's **Assets**, and you can download it straight from your phone.
-4. For later versions, use new tags: `v1.1`, `v1.2`, and so on.
+**5. Wait for the build** (about 5–8 minutes)
+- Tap the **Actions** tab and open the newest **Build APK** run. It unpacks the zip into the repository, then builds.
+- A green check means it's done. A red X means it failed: tap the run, then the failed step, and read the error.
 
-To install it, open the APK on your phone. Android will ask you to allow installs from your browser or file manager the first time.
+**6. Install the app**
+- Go to your repository's **Releases** (or open `github.com/YOUR-USERNAME/PocketSlicer/releases`).
+- Open **Latest build** → **Assets** → tap **PocketSlicer.apk** to download it, then open it.
+- The first time, Android asks you to allow installs from your browser. Allow it, then install.
 
-## 4. (Recommended) Use your own signing key so updates install cleanly
+**Updating later:** upload a newer `PocketSlicer-Android.zip` the same way as step 4. GitHub unpacks it, rebuilds, and replaces the APK on the **Latest build** page.
 
-Without your own key, every GitHub build is signed with a new throwaway key. Android then refuses to install a new version over the old one, so you'd have to uninstall first, and that erases your saved profiles. To avoid that, export your profiles first (**Profiles → Export**), then set up a key once:
+## From a PC
 
-1. **Create the key** on your PC. `keytool` comes with Android Studio, or with any Java installation.
-   - Windows (PowerShell):
-     ```
-     & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore pocketslicer.jks -alias pocketslicer -keyalg RSA -keysize 2048 -validity 10000
-     ```
-   - Mac / Linux:
-     ```
-     keytool -genkeypair -v -keystore pocketslicer.jks -alias pocketslicer -keyalg RSA -keysize 2048 -validity 10000
-     ```
-   It asks for a password and some name fields; any values are fine. **Back up `pocketslicer.jks` and the password.** If you lose them, future updates will need an uninstall again.
-2. **Turn the key into text:**
-   - Windows (PowerShell): `[Convert]::ToBase64String([IO.File]::ReadAllBytes("pocketslicer.jks")) | Set-Content keystore.txt`
-   - Mac: `base64 -i pocketslicer.jks > keystore.txt`
-   - Linux: `base64 -w0 pocketslicer.jks > keystore.txt`
-3. **Add four secrets** in your repository under **Settings → Secrets and variables → Actions → New repository secret**:
+1. Do steps 1 and 3 above in a desktop browser.
+2. On the repository page, choose **Add file → Upload files**. Then either:
+   - drag in the zip itself, or
+   - unzip it and drag in **everything inside** the `PocketSlicer` folder, including `.github`. On a Mac, press **Cmd + Shift + .** in Finder to show hidden folders.
 
-   | Name | Value |
-   |---|---|
-   | `SIGNING_KEYSTORE_BASE64` | the entire contents of `keystore.txt` |
-   | `SIGNING_STORE_PASSWORD` | the password you chose |
-   | `SIGNING_KEY_ALIAS` | `pocketslicer` |
-   | `SIGNING_KEY_PASSWORD` | the same password (unless you set a separate key password) |
+   Workflow files can't be added by dragging them into an existing repository via the web on some accounts. If `.github/workflows/build.yml` doesn't appear, add it with **Create new file** as in step 2.
+3. Get the APK from **Releases → Latest build**, or from the run's **Artifacts** section.
 
-4. Run the workflow again. From now on, every build is signed with your key and installs as an update. Uninstall the old version **once** before installing the first build signed with your key.
+## Version releases (optional)
 
-**Never upload `pocketslicer.jks` or `keystore.txt` into the repository.** The included `.gitignore` already excludes them for git users.
+**Releases → Draft a new release → Choose a tag** → type `v1.0` → **Create new tag** → **Publish release**. The APK is attached to that release a few minutes later.
 
-## Making changes later
+## Running a build without uploading
 
-Edit files directly on GitHub (open a file and click the pencil icon), or upload new versions with **Add file → Upload files**. Each commit triggers a new build. Each build also gets a higher version number automatically, so new APKs install as updates.
-
-## Using git instead of the web page (optional)
-
-```
-cd PocketSlicer
-git init -b main
-git add .
-git commit -m "PocketSlicer"
-git remote add origin https://github.com/YOUR-USERNAME/PocketSlicer.git
-git push -u origin main
-```
+**Actions → Build APK → Run workflow**.
