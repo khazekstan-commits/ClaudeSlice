@@ -1,0 +1,1 @@
+-keepclassmembers class com.pocketslicer.app.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }

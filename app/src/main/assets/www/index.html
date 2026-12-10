@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>PocketSlicer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">PocketSlicer</div>
+  <div class="actions">
+    <button id="btnOpen" class="btn">Open STL</button>
+    <button id="btnSlice" class="btn primary" disabled>Slice</button>
+    <button id="btnSave" class="btn" disabled>Save G-code</button>
+  </div>
+  <input id="fileInput" type="file" multiple accept=".stl,model/stl,application/sla,application/octet-stream,*/*" hidden>
+  <input id="profileInput" type="file" accept=".json,application/json,*/*" hidden>
+</header>
+
+<section class="viewer">
+  <div class="tabs">
+    <button class="tab active" data-view="model">Model</button>
+    <button class="tab" data-view="layer">Layer</button>
+    <button class="tab" data-view="stack">3D preview</button>
+    <label class="chk small"><input type="checkbox" id="showTravel"> travel</label>
+  </div>
+  <div class="canvasWrap">
+    <canvas id="view"></canvas>
+    <div id="empty" class="empty">Open one or more STL files to start.</div>
+    <div id="legend" class="legend hidden"></div>
+  </div>
+  <div id="layerBar" class="layerBar hidden">
+    <button class="btn tiny" id="layerDown">−</button>
+    <input type="range" id="layerSlider" min="0" max="0" value="0">
+    <button class="btn tiny" id="layerUp">+</button>
+    <span id="layerLabel">0</span>
+  </div>
+  <div id="stats" class="stats hidden"></div>
+  <div id="warnings" class="warnings hidden"></div>
+</section>
+
+<section class="panel">
+  <details class="group" id="modelGroup">
+    <summary>Plate &amp; models</summary>
+    <div class="body">
+      <div id="modelInfo" class="muted">No models. Tap Open STL (you can pick several at once).</div>
+      <div id="modelList" class="chips"></div>
+      <div class="btnrow">
+        <button class="btn" id="btnArrange">Arrange</button>
+        <button class="btn" id="btnClear">Clear plate</button>
+      </div>
+      <div id="modelEdit" class="hidden">
+        <div class="muted" style="margin-top:6px">Selected model:</div>
+        <div class="btnrow">
+          <button class="btn" id="btnDuplicate">Duplicate</button>
+          <button class="btn" id="btnRemove">Remove</button>
+          <button class="btn" data-rot="x">Rotate X 90°</button>
+          <button class="btn" data-rot="y">Rotate Y 90°</button>
+          <button class="btn" data-rot="z">Rotate Z 90°</button>
+          <button class="btn" id="mirrorX">Mirror X</button>
+          <button class="btn" id="resetModel">Reset</button>
+        </div>
+        <div class="row"><label>Scale</label><input type="number" id="scale" value="100" step="1" min="1"><span class="unit">%</span></div>
+        <div class="row"><label>Centre X</label><input type="number" id="posX" step="1"><span class="unit">mm</span></div>
+        <div class="row"><label>Centre Y</label><input type="number" id="posY" step="1"><span class="unit">mm</span></div>
+        <div class="nudge">
+          <span></span><button class="btn" data-nudge="0,5">▲</button><span></span>
+          <button class="btn" data-nudge="-5,0">◀</button><span class="muted">5 mm</span><button class="btn" data-nudge="5,0">▶</button>
+          <span></span><button class="btn" data-nudge="0,-5">▼</button><span></span>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <details class="group" open>
+    <summary>Profiles</summary>
+    <div class="body">
+      <div class="row"><label>Profile</label><select id="profileSel"></select></div>
+      <div class="btnrow">
+        <button class="btn" id="profSave">Save</button>
+        <button class="btn" id="profSaveAs">Save as…</button>
+        <button class="btn" id="profDelete">Delete</button>
+        <button class="btn" id="profExport">Export</button>
+        <button class="btn" id="profImport">Import</button>
+        <button class="btn" id="profReset">Defaults</button>
+      </div>
+      <input type="search" id="search" placeholder="Search settings…">
+    </div>
+  </details>
+
+  <div id="settings"></div>
+  <p class="muted foot">PocketSlicer · G-code is Marlin-flavoured. Always watch the first layer of a new profile.</p>
+</section>
+
+<div id="busy" class="busy hidden">
+  <div class="card">
+    <div id="busyMsg">Slicing…</div>
+    <div class="prog"><div id="busyBar"></div></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="settings.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
